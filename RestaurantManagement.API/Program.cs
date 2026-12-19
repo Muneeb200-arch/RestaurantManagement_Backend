@@ -1,8 +1,8 @@
-
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RestaurantManagement.API.Data;
 using RestaurantManagement.API.Identity;
+using RestaurantManagement.API.Services;
 using RestaurantManagement.API.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -116,16 +116,22 @@ builder.Services.AddCors(options =>
     options.AddPolicy("FrontendPolicy", policy =>
     {
         policy
-            .WithOrigins("http://localhost:8100", "http://localhost","https://localhost")
+            .WithOrigins("http://localhost:8100", "http://localhost", "https://localhost")
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
 });
 
 // Delivery Charges
-
 builder.Services.Configure<DeliveryOptions>(
     builder.Configuration.GetSection(DeliveryOptions.SectionName));
+
+
+// Card payments (Stripe)
+builder.Services.Configure<StripeOptions>(
+    builder.Configuration.GetSection(StripeOptions.SectionName));
+
+builder.Services.AddScoped<StripePaymentService>();
 
 var app = builder.Build();
 

@@ -485,9 +485,20 @@ namespace RestaurantManagement.API.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("StripePaymentIntentId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("StripeSessionId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BillId")
+                        .IsUnique();
+
+                    b.HasIndex("StripeSessionId")
                         .IsUnique();
 
                     b.ToTable("Payments");

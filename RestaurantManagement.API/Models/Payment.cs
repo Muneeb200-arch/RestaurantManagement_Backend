@@ -1,5 +1,11 @@
-﻿namespace RestaurantManagement.API.Models;
+﻿using System.ComponentModel.DataAnnotations;
 
+using Microsoft.EntityFrameworkCore;
+
+namespace RestaurantManagement.API.Models;
+
+// A Stripe session can belong to only one payment
+[Index(nameof(StripeSessionId), IsUnique = true)]
 public class Payment
 {
     public int Id { get; set; }
@@ -18,6 +24,14 @@ public class Payment
 
     // Admin or Staff member ID
     public string? ConfirmedByUserId { get; set; }
+
+    // Card payments through Stripe
+    [MaxLength(255)]
+    public string? StripeSessionId { get; set; }
+
+    // Filled in when the card payment succeeds
+    [MaxLength(255)]
+    public string? StripePaymentIntentId { get; set; }
 
     // Navigation properties
     public Bill? Bill { get; set; }
