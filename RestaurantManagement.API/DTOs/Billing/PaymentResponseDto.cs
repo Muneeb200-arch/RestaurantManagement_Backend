@@ -12,6 +12,8 @@ public class PaymentResponseDto
 
     public string OrderNumber { get; set; } = string.Empty;
 
+    public string OrderStatus { get; set; } = string.Empty;
+
     public string CustomerName { get; set; } = string.Empty;
 
     public string PhoneNumber { get; set; } = string.Empty;

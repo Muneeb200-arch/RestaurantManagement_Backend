@@ -78,7 +78,7 @@ public class StripePaymentService
 
     public string Currency => _options.Currency.ToLowerInvariant();
 
-    // Convert to Stripe's smallest unit
+    // Money to Stripe's smallest unit
     private static long ToMinorUnits(decimal amount) =>
         (long)Math.Round(amount * 100m, MidpointRounding.AwayFromZero);
 
@@ -102,10 +102,9 @@ public class StripePaymentService
         await using (var transaction =
             await _context.Database.BeginTransactionAsync())
         {
-
+    
             await _context.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT \"Id\" FROM \"Payments\" WHERE \"Id\" = {payment.Id} FOR UPDATE");
-
 
             await _context.Entry(payment).ReloadAsync();
 
@@ -118,7 +117,14 @@ public class StripePaymentService
             if (payment.Status != "Pending")
             {
                 throw new PaymentFlowException(
-                    409, "Forbiden");
+                    409, "This payment can no longer be paid.");
+            }
+
+            // A cancelled order cannot be paid.
+            if (payment.Bill.Order.Status == "Cancelled")
+            {
+                throw new PaymentFlowException(
+                    409, "This order was cancelled, so it cannot be paid.");
             }
 
             // Reuse the open session if there is one.
@@ -168,6 +174,7 @@ public class StripePaymentService
                 }
 
                 // The charge must equal the payment amount exactly.
+                // If the lines do not add up, charge one line instead.
                 var linesTotal = lineItems.Sum(
                     line => (line.PriceData!.UnitAmount ?? 0) * (line.Quantity ?? 1));
 
@@ -218,8 +225,6 @@ public class StripePaymentService
                     }
                 });
 
-                // The customer chose to pay by card, so staff must not
-                // be asked to collect cash for this payment.
                 payment.PaymentMethod = "Card";
                 payment.StripeSessionId = session.Id;
 
@@ -232,7 +237,7 @@ public class StripePaymentService
             await transaction.CommitAsync();
         }
 
-        // Already paid
+        // Already paid: finish it now, outside the lock.
         if (paidSession != null)
         {
             await FulfillAsync(paidSession, customerId);
@@ -258,7 +263,7 @@ public class StripePaymentService
         Session session,
         string? requiredCustomerId)
     {
-        // Ask Stripe for payment confirmation
+        // Ask Stripe, not the app, whether the money arrived.
         if (session.PaymentStatus != "paid")
         {
             return new FulfillmentResult(FulfillmentStatus.NotPaid, null);
@@ -453,7 +458,7 @@ public class StripePaymentService
     }
 
     // Helpers
-    // Closes a Stripe session if it is still open. Never throws.
+    // Closes a Stripe session if it is still open.
     private async Task ExpireQuietlyAsync(string? sessionId)
     {
         if (string.IsNullOrEmpty(sessionId))
@@ -522,6 +527,7 @@ public class StripePaymentService
             BillNumber = payment.Bill?.BillNumber ?? string.Empty,
             OrderId = payment.Bill?.OrderId ?? 0,
             OrderNumber = payment.Bill?.Order?.OrderNumber ?? string.Empty,
+            OrderStatus = payment.Bill?.Order?.Status ?? string.Empty,
             CustomerName = payment.Bill?.CustomerName ?? string.Empty,
             PhoneNumber = payment.Bill?.PhoneNumber ?? string.Empty,
             Amount = payment.Amount,

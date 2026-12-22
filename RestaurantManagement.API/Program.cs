@@ -133,6 +133,8 @@ builder.Services.Configure<StripeOptions>(
 
 builder.Services.AddScoped<StripePaymentService>();
 
+//builder.Services.AddSignalR();
+
 var app = builder.Build();
 
 

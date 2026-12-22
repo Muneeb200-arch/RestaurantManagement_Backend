@@ -51,6 +51,11 @@ public class PaymentsController : ControllerBase
                 ? p.Bill.PhoneNumber
                 : string.Empty,
 
+            OrderStatus = p.Bill != null &&
+                          p.Bill.Order != null
+                ? p.Bill.Order.Status
+                : string.Empty,
+
             Amount = p.Amount,
 
             PaymentMethod = p.PaymentMethod,
@@ -214,6 +219,15 @@ public class PaymentsController : ControllerBase
                 });
             }
 
+            // No cash is collected for an order that was cancelled.
+            if (payment.Bill?.Order?.Status == "Cancelled")
+            {
+                return BadRequest(new
+                {
+                    message = "This order was cancelled, so there is no cash to collect."
+                });
+            }
+
             // Confirm cash collection.
             payment.Status = "Paid";
 
@@ -254,6 +268,8 @@ public class PaymentsController : ControllerBase
                 OrderId = payment.Bill.OrderId,
 
                 OrderNumber = payment.Bill.Order!.OrderNumber,
+
+                OrderStatus = payment.Bill.Order.Status,
 
                 CustomerName = payment.Bill.CustomerName,
 
